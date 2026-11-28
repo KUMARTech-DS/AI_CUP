@@ -36,13 +36,22 @@ test('pages load the shared session + config scripts before their own code', () 
   }
 });
 
+test('pages that escape HTML load the shared app.js after session.js', () => {
+  for (const page of ['admin.html', 'campaigns.html', 'geo.html', 'ads_lab.html', 'style_assistant.html']) {
+    const src = read(page);
+    const ses = src.indexOf('src="./session.js"'), app = src.indexOf('src="./app.js"');
+    assert.ok(app > ses && ses > -1, `${page}: app.js after session.js`);
+    assert.doesNotMatch(src, /\bconst esc\b|function esc\(/, `${page}: no private copy of esc`);
+  }
+});
+
 test('every page escapes HTML the same way', () => {
   const helpers = [
     ['admin.html', 'esc'], ['campaigns.html', 'esc'], ['geo.html', 'esc'],
     ['ads_lab.html', 'esc'], ['style_assistant.html', 'escapeHtml'],
   ];
   for (const [page, name] of helpers) {
-    const fn = pageHelpers(page, [name])[name];
+    const fn = pageHelpers(page, [...new Set(['esc', name])])[name]; // esc / escapeHtml live in shared app.js
     assert.equal(fn(XSS), XSS_SAFE, `${page} ${name}`);
     assert.equal(fn(null), '', `${page} ${name}(null)`);
     assert.equal(fn(0), '0', `${page} ${name}(0)`);
@@ -122,4 +131,53 @@ test('campaigns: links, slugs and audience labels', () => {
   assert.equal(h.statusLabel('mystery'), 'mystery');
   assert.equal(h.localDay('garbage-value'), 'garbage-va');
   assert.match(h.localDay('2026-10-18T10:00:00'), /^2026-10-18$/);
+});
+
+test('ads lab: ranking status + carousel are the main screen; upload + filters live in a glass pop-up', () => {
+  const src = read('ads_lab.html');
+  const at = (id) => src.indexOf(`id="${id}"`);
+  const main = ['stepJob', 'stepRanking', 'stepRunMode'].map(at);
+  assert.ok(main.every((i) => i > -1) && [...main].sort((a, b) => a - b).join() === main.join(), 'job status, then carousel, then launch bar');
+  const modal = at('runModal'), end = src.indexOf('id="createdModal"');
+  assert.ok(modal > at('stepRunMode'), 'the pop-up comes after the main screen in the document');
+  for (const id of ['stepUpload', 'dropzone', 'thumbs', 'stepSetup', 'filterBrand', 'filterArea', 'filterRfm', 'runButton']) {
+    assert.ok(at(id) > modal && at(id) < end, `${id} is inside the pop-up`);
+  }
+  assert.ok(at('dropzone') < at('filterBrand') && at('filterBrand') < at('runButton'), 'upload on top, filters below, run button last');
+  assert.equal(at('sidebar'), -1, 'no left rail');
+  assert.match(src, /id="openRunModal"/, 'a header button reopens the pop-up');
+});
+
+test('ads lab: starting a run collapses the pop-up and shows the live ranking', () => {
+  const js = read('js/ads_lab.js');
+  assert.match(js, /function openRunModal/);
+  assert.match(js, /function closeRunModal/);
+  assert.match(js, /renderJob\(data\.job\);[\s\S]{0,260}closeRunModal\(\{ restoreFocus: false \}\)/, 'closes once the job is accepted');
+  assert.match(js, /if \(!rememberedJob\(\)\) openRunModal\(\)/, 'opens first unless a job is already running');
+});
+
+test('ads lab: while a job runs the carousel shows the uploaded images, ranks only after completion', () => {
+  const js = read('js/ads_lab.js');
+  assert.match(js, /function showPendingDeck/);
+  assert.match(js, /pending: true/);
+  assert.match(js, /scrollToStep\('stepJob'\)/, 'submit scrolls to the live status');
+  assert.doesNotMatch(js, /\bsetSidebar\b/, 'sidebar logic removed');
+});
+
+test('campaigns preview: In-app is the default first screen, lists ranked SKUs, has a Try it on 3D button', () => {
+  const js = read('js/campaigns.js');
+  assert.match(js, /const PV_ORDER = \['in_app', /, 'In-app is first (1P campaigns run on SuffAI)');
+  assert.match(js, /\.sort\(\(a, b\) => \(\(a\.rank \|\| 999\) - \(b\.rank \|\| 999\)\)/, 'rail is ordered by rank');
+  assert.match(js, /\.slice\(0, IN_APP_RAIL\)/, 'rail is capped, not limited to the picked creatives');
+  assert.match(js, /data-t3d=/);
+  assert.match(js, /Try it on 3D/);
+  assert.match(js, /Preview only\./, 'the 3D view says it is a preview');
+});
+
+test('campaigns: a Create & run campaign card sits right after step 5, above the "Why run it" section', () => {
+  const src = read('campaigns.html');
+  const at = (s) => src.indexOf(s);
+  assert.ok(at('id="s5"') > -1 && at('id="startBar"') > at('id="s5"'), 'start bar follows step 5');
+  assert.ok(at('id="startBar"') < at('Why Run It as a 1P Campaign'), 'and comes before the comparison section');
+  assert.match(src, /id="launchBtn2"[^>]*>[^<]*<i[^>]*><\/i> Create &amp; run campaign/);
 });

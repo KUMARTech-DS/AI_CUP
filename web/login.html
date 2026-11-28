@@ -9,6 +9,8 @@
   <title>SuffAI · Sign In</title>
   <script src="./config.js"></script>
   <script src="./session.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -20,9 +22,10 @@ input,button{font-family:inherit}
 .art{position:absolute;left:0;bottom:0;width:max(100vw,179.17vh);aspect-ratio:1376/768;animation:breathe 6s ease-in-out 2s infinite}
 @keyframes breathe{50%{transform:scale(1.012) translateY(-4px)}}
 /* figure slices: staggered pop-up entry */
-.slice{position:absolute;inset:0;background:url('login-bg.jpg.png') center/cover;opacity:0;transform-origin:50% 100%;
+.slice{position:absolute;inset:0;background:url('login-bg.jpg') center/cover;background-image:image-set(url('login-bg.webp') type('image/webp'),url('login-bg.jpg') type('image/jpeg'));opacity:0;transform-origin:50% 100%;
   animation:pop 1s cubic-bezier(.34,1.56,.64,1) forwards;animation-delay:calc(var(--i)*.22s + .2s)}
 .s0{clip-path:inset(0 85.1% 0 0)}.s1{clip-path:inset(0 75.6% 0 14.9%)}.s2{clip-path:inset(0 63.7% 0 24.4%)}.s3{clip-path:inset(0 0 0 36.3%)}
+@media (max-width:800px){.slice{background-image:image-set(url('login-bg-800.webp') type('image/webp'),url('login-bg.jpg') type('image/jpeg'))}}
 @keyframes pop{from{opacity:0;transform:translateY(80px) scaleY(.85)}to{opacity:1;transform:none}}
 /* sunglasses colour shift + glint */
 .lens{position:absolute;top:calc((169/768)*100%);width:calc((15.5/1376)*100%);height:calc((15.5/768)*100%);border-radius:50%;overflow:hidden;
@@ -57,7 +60,7 @@ button[type=submit]::after{content:"";position:absolute;inset:0;background:linea
 
 label{display:block;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:#8a7480;font-weight:600;margin-bottom:.4rem}
 label .req{color:#a03a3a;margin-left:2px}
-.logo{display:block;height:64px;margin:0 0 .6rem -4px;transform-origin:50% 6%;animation:sway 3s ease-in-out 2.5s infinite}
+.logo{display:block;height:64px;width:auto;margin:0 0 .6rem -4px;transform-origin:50% 6%;animation:sway 3s ease-in-out 2.5s infinite}
 /* the hanger hangs: idle sway, big pendulum swing on a failed login */
 @keyframes sway{50%{transform:rotate(2.5deg)}0%,100%{transform:rotate(-2.5deg)}}
 @keyframes swing{0%{transform:rotate(0)}15%{transform:rotate(16deg)}35%{transform:rotate(-11deg)}55%{transform:rotate(6deg)}75%{transform:rotate(-3deg)}100%{transform:rotate(0)}}
@@ -119,7 +122,7 @@ button[type=submit]:disabled{opacity:.7;cursor:wait;transform:none;box-shadow:no
   <i class="spark" style="left:8%;top:30%;--d:0"></i><i class="spark" style="left:46%;top:8%;--d:2"></i><i class="spark" style="left:58%;top:88%;--d:4"></i>
   <i class="spark" style="left:93%;top:28%;--d:1"></i><i class="spark" style="left:30%;top:92%;--d:3"></i>
   <div class="card">
-    <div style="--k:0"><img class="logo" id="logo" src="logo.png" alt="SuffAI" /></div>
+    <div style="--k:0"><img class="logo" id="logo" src="logo.webp" width="236" height="134" alt="SuffAI" /></div>
     <h1 style="--k:0">Sign In</h1><p style="--k:1"><span id="hello">Hello</span> · Sign in to the SuffAI Command Center.</p>
     <div id="err" class="err" role="alert"></div>
     <form id="form" novalidate>

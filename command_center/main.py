@@ -26,6 +26,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
 from urllib.parse import urlencode
 
@@ -74,6 +75,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+# Compress HTML/CSS/JS/JSON (added after CORS so it is the outermost layer). No streaming endpoints here.
+app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=6)
 
 PIN_POP = DATA_DIR / "pin_population.json"
 
@@ -1976,7 +1979,10 @@ class _UIStaticFiles(StaticFiles):
 
     async def get_response(self, path, scope):
         resp = await super().get_response(path, scope)
-        if not path.lower().endswith((".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".ico", ".woff", ".woff2")):
+        if path.lower().endswith((".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".ico", ".woff", ".woff2")):
+            # Images never change under the same name in a release: let browsers keep them for a day.
+            resp.headers["Cache-Control"] = "public, max-age=86400"
+        else:
             resp.headers["Cache-Control"] = "no-cache"
         return resp
 

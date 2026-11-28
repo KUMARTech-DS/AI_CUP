@@ -26,11 +26,17 @@ function runScript(file, globals = {}) {
   return ctx;
 }
 
-/** Inline (non-src) <script> bodies of a page, with their starting line numbers. */
+/**
+ * Page scripts: inline (non-src) <script> bodies plus the page's own extracted
+ * `./js/<name>.js` files (shared config.js / session.js / select.js are tested on their own).
+ */
 function inlineScripts(file) {
   const src = read(file);
-  return [...src.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)]
-    .map((m) => ({ code: m[1], line: src.slice(0, m.index).split('\n').length }));
+  const found = [...src.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)]
+    .map((m) => ({ code: m[1], line: src.slice(0, m.index).split('\n').length, at: m.index }));
+  const own = [...src.matchAll(/<script[^>]*\bsrc="\.\/(js\/[\w.-]+\.js|app\.js)"[^>]*><\/script>/g)]
+    .map((m) => ({ code: read(m[1]), line: src.slice(0, m.index).split('\n').length, at: m.index }));
+  return [...found, ...own].sort((a, b) => a.at - b.at).map(({ code, line }) => ({ code, line }));
 }
 
 /** Shortest source slice from `start` that ends at `stop` and parses on its own. */

@@ -1,0 +1,9 @@
+/* SuffAI shared design tokens + base rules. Loaded before each page's own stylesheet.
+   A page overrides a token only by redeclaring it in its own :root. */
+:root {
+  --cream: #faf6ee; --panel: #ffffff; --raised: #f6eef0; --line: #ead9e0; --muted: #8a7480; --ink: #3b2733;
+  --plum: #6b3a55; --plum-dk: #552c43; --mauve: #c59fb0; --wine: #2a0f1f; --wine-2: #4a1a33;
+  --gold: #c9a24a; --gold-lt: #f3d58a; --bad: #a3301f; --ease: cubic-bezier(.22,.8,.24,1);
+}
+* { box-sizing: border-box; }
+details.ms > summary::-webkit-details-marker { display: none; }
