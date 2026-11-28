@@ -613,7 +613,7 @@
         }
       } else if (t === 'track_job') {
         const jobId = String(cmd.job_id || '');
-        if (jobId) { if (cmd.quiet) markQuietJob(jobId, true); rememberJob(jobId); pollJob(jobId); scrollToStep('stepJob'); }
+        if (jobId) { if (cmd.quiet) markQuietJob(jobId, true); closeRunModal({ restoreFocus: false }); rememberJob(jobId); pollJob(jobId); scrollToStep('stepJob'); }
       } else {
         return;
       }
@@ -1030,7 +1030,7 @@
           ? `iPhone HEIC photos are not supported (${nameList(heic)}). Please export them as JPG or PNG and add them again.`
           : `Only JPG and PNG images are supported (${nameList(rejected)} skipped).`);
       }
-      if (!chosen.length) { showRunError(notes.join(' ') || 'Please choose JPG or PNG images.'); return; }
+      if (!chosen.length) { agentAutoRunAfterFiles = false; showRunError(notes.join(' ') || 'Please choose JPG or PNG images.'); return; }
       try {
         const known = new Set(state.assets.map(a => a.file.name + '|' + a.file.size));
         const fresh = chosen.filter(f => !known.has(f.name + '|' + f.size));

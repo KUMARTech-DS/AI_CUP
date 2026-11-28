@@ -398,6 +398,7 @@ ERROR_CATALOG = {
     "not_found": "I couldn't find that item for your account.",
     "rate_limited": "You're sending messages too quickly. Please wait a few seconds and try again.",
     "upload_failed": "The images couldn't be processed. Please check the files and try again.",
+    "unsupported_image": "Only JPG and PNG images can be attached. Export iPhone HEIC photos as JPG first.",
     "action_failed": "I couldn't complete that action. Please try again.",
     "expired": "That confirmation has expired. Please ask me to prepare the action again.",
     "auth": "Your session has ended. Please sign in again.",
@@ -410,6 +411,7 @@ ERROR_STATUS = {
     "not_found": 404,
     "rate_limited": 429,
     "upload_failed": 400,
+    "unsupported_image": 400,
     "action_failed": 500,
     "expired": 410,
     "auth": 401,
@@ -618,6 +620,10 @@ class UploadStaging:
             self._items.pop(self._key(session_token), None)
 
 
+class UnsupportedImage(ValueError):
+    """A readable file that is not a JPG or PNG (HEIC, WebP, GIF...). Gets its own user message."""
+
+
 def validate_upload(
     data: bytes,
     declared_type: Optional[str],
@@ -630,10 +636,10 @@ def validate_upload(
     if len(data) > max_bytes:
         raise ValueError("file too large")
     mime = sniff_image(data)
-    if not mime:
-        raise ValueError("unsupported image type")
+    if mime not in ("image/jpeg", "image/png"):  # the ranking pipeline reads JPG and PNG only
+        raise UnsupportedImage("unsupported image type")
     declared = (declared_type or "").split(";")[0].strip().lower()
-    if declared and declared not in {"image/jpeg", "image/jpg", "image/png", "image/webp"}:
+    if declared and declared not in {"image/jpeg", "image/jpg", "image/png"}:
         raise ValueError("declared type not allowed")
     return mime
 

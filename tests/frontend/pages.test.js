@@ -202,3 +202,18 @@ test('ads lab: only JPG/PNG are accepted (HEIC refused with a clear message) and
   assert.match(html, /accept="image\/jpeg,image\/png,\.jpg,\.jpeg,\.png"/);
   assert.doesNotMatch(html, /\.heic/i, 'the file picker does not offer HEIC');
 });
+
+test('AURA chat: paperclip takes JPG/PNG only (HEIC refused with a clear message), same as Ads Lab', () => {
+  const html = read('index.html'), js = read('js/index.js');
+  assert.match(html, /id="chatFile" type="file" accept="image\/jpeg,image\/png,\.jpg,\.jpeg,\.png"/);
+  assert.doesNotMatch(html.match(/id="chatFile"[^>]*>/)[0], /webp|heic/i);
+  assert.match(js, /iPhone HEIC photos are not supported/);
+  assert.match(js, /\(JPG or PNG, at least 3\)/);
+  assert.doesNotMatch(js, /JPEG, PNG or WebP/);
+});
+
+test('ads lab + AURA: a tracked job closes the pop-up, and a rejected pick disarms the auto-run', () => {
+  const js = read('js/ads_lab.js');
+  assert.match(js, /t === 'track_job'[\s\S]{0,300}closeRunModal\(\{ restoreFocus: false \}\)/, 'AURA starting a job closes the glass window');
+  assert.match(js, /if \(!chosen\.length\) \{ agentAutoRunAfterFiles = false;/, 'nothing usable picked: auto-run is cleared');
+});

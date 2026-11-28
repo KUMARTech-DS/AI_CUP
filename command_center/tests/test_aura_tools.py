@@ -374,7 +374,9 @@ def test_stage_uploads(fake_db):
     ok = aura_agent.stage_uploads(sess, [("../evil name.png", "image/png", _png())])
     assert ok["ok"] is True and ok["staged"] == 1 and ok["files"] == ["evil name.png"]
     bad = aura_agent.stage_uploads(sess, [("x.png", "image/png", b"#!/bin/sh\nrm -rf /")])
-    assert bad.status_code == 400 and json.loads(bad.body)["error"]["code"] == "upload_failed"
+    assert bad.status_code == 400 and json.loads(bad.body)["error"]["code"] == "unsupported_image"  # not a JPG/PNG
+    corrupt = aura_agent.stage_uploads(sess, [("y.png", "image/png", b"\x89PNG\r\n\x1a\n" + b"junk")])
+    assert corrupt.status_code == 400 and json.loads(corrupt.body)["error"]["code"] == "upload_failed"  # JPG/PNG but unreadable
     many = aura_agent.stage_uploads(sess, [("a.png", "image/png", _png())] * 20)
     assert json.loads(many.body)["error"]["code"] == "invalid_input"
     assert aura_agent.clear_uploads(sess)["staged"] == 0
@@ -652,7 +654,7 @@ def test_audience_rank_submit_triggers_job(fake_db, monkeypatch):
     seen = {}
     monkeypatch.setattr(campaign_jobs, "submit_job", lambda sess, images, **kw: (seen.update(kw), _job())[1])
     sess = _sess(token="tok-form8")
-    assert aura_agent.stage_uploads(sess, [("a.png", "image/png", _png())])["staged"] == 1
+    assert aura_agent.stage_uploads(sess, [(f"{n}.png", "image/png", _png()) for n in "abc"])["staged"] == 3
     form = aura_agent.execute_tool("request_inputs", {"kind": "audience", "purpose": "rank_skus"}, _ctx(sess)).form
     pin = next(f for f in form["fields"] if f["id"] == "pin_codes")["options"][0]["value"]
     resp = _submit(sess, form["form_id"], {"pin_codes": [pin], "age_groups": "", "genders": "", "rfm_segments": ""})

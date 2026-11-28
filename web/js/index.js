@@ -140,7 +140,7 @@
           return;
         }
         if (t === 'request_upload') {
-          appendBubble('assistant', 'Attach SKU images with the paperclip button below (JPEG, PNG or WebP).');
+          appendBubble('assistant', 'Attach SKU images with the paperclip button below (JPG or PNG, at least 3).');
           return;
         }
         const tab = cmd.tab || (t === 'focus_pin' || t === 'run_brief' ? 'geo'
@@ -553,11 +553,20 @@
     }
 
     async function uploadChatImages(fileList) {
-      const files = Array.from(fileList || []).filter(f => /^image\/(jpeg|png|webp)$/.test(f.type));
-      if (!files.length) {
-        appendBubble('assistant', 'Please attach JPEG, PNG or WebP images.', true);
-        return;
+      // JPG and PNG only: iPhone HEIC photos (and WebP) are refused here, with a clear reason, before any upload.
+      const all = Array.from(fileList || []);
+      const isHeic = (f) => /\.(heic|heif)$/i.test(f.name || '') || /^image\/hei[cf]/i.test(f.type || '');
+      const allowed = (f) => /^image\/(jpeg|png)$/i.test(f.type || '') || (!f.type && /\.(jpe?g|png)$/i.test(f.name || ''));
+      const files = all.filter(allowed);
+      const rejected = all.filter(f => !allowed(f));
+      if (rejected.length) {
+        const heic = rejected.filter(isHeic);
+        const shown = (list) => list.slice(0, 3).map(f => f.name).join(', ') + (list.length > 3 ? ' and ' + (list.length - 3) + ' more' : '');
+        appendBubble('assistant', heic.length
+          ? 'iPhone HEIC photos are not supported (' + shown(heic) + '). Please export them as JPG or PNG and attach them again.'
+          : 'Only JPG and PNG images can be attached (' + shown(rejected) + ' skipped).', true);
       }
+      if (!files.length) return;
       const fd = new FormData();
       const sent = files.slice(0, 10);
       sent.forEach(f => fd.append('files', f, f.name));

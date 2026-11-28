@@ -80,7 +80,9 @@ CAMPAIGN JOURNEY (take action with tools wherever it helps; do not just explain)
    If the audience (PINs, age, gender, RFM) is not given and not on the dashboard, call
    request_inputs kind=audience purpose=analyze_geo instead of asking.
 2. Identify the opportunity, then start_campaign_from_geo to carry the audience into Ads Lab.
-3. SKUs: the brand attaches product images in this chat (paperclip). Use list_uploaded_images,
+3. SKUs: the brand attaches product images in this chat (paperclip). Images must be JPG or PNG
+   (not HEIC or WebP) and a ranking job needs at least 3 of them (list_uploaded_images returns
+   minimum_for_ranking); if fewer are attached, ask for the rest before ranking. Use list_uploaded_images,
    then rank_uploaded_skus. If nothing is attached, ask the brand to attach images. If the
    ranking audience is unclear, call request_inputs kind=audience purpose=rank_skus.
    After images are attached, the audience form is shown automatically; do not start ranking
@@ -911,7 +913,9 @@ def _t_start_from_geo(ctx: ToolContext, args: StartArgs) -> ToolOutput:
 def _t_list_uploads(ctx: ToolContext, _: NoArgs) -> ToolOutput:
     names = _staging.names(ctx.token)
     cmds = [] if names else [{"type": "request_upload"}]
-    return ToolOutput({"ok": True, "count": len(names), "files": names}, cmds)
+    need = camp_svc.min_sku_images()
+    return ToolOutput({"ok": True, "count": len(names), "files": names,
+                       "minimum_for_ranking": need, "ready_to_rank": len(names) >= need}, cmds)
 
 
 def _job_view(job: dict[str, Any]) -> dict[str, Any]:
@@ -1847,6 +1851,9 @@ def stage_uploads(
         try:
             mime = guard.validate_upload(data, ctype)
             clean = guard.strip_image_metadata(data, mime)
+        except guard.UnsupportedImage as exc:
+            log.info("request_id=%s aura upload rejected file=%d (not JPG/PNG): %s", request_id, i, exc)
+            return _err("unsupported_image", request_id)
         except Exception as exc:
             log.info("request_id=%s aura upload rejected file=%d: %s", request_id, i, exc)
             return _err("upload_failed", request_id)
@@ -1977,8 +1984,11 @@ def _handle_event(ctx: ToolContext, body: AgentChatRequest) -> Union[dict[str, A
     cmds: list[dict[str, Any]] = []
     if body.event == "uploads_ready":
         n = _staging.count(ctx.token)
+        need = camp_svc.min_sku_images()
         if not n:
-            answer = "Attach your SKU images with the paperclip."
+            answer = f"Attach your SKU images with the paperclip (JPG or PNG, at least {need})."
+        elif n < need:
+            answer = f"{n} image(s) attached, but ranking needs at least {need}. Attach {need - n} more (JPG or PNG)."
         else:
             form = _store_form(ctx, _audience_form(ctx, "rank_skus"))
             answer = f"{n} image(s) attached. Confirm the audience and I'll rank them."
@@ -1997,8 +2007,10 @@ def _handle_event(ctx: ToolContext, body: AgentChatRequest) -> Union[dict[str, A
         if status == "succeeded":
             answer, form, cmds = _ranking_summary(res), out.form, out.ui_commands
         elif status == "failed":
-            answer = (f"The ranking job did not complete: {res.get('problem') or 'please try again.'}"
-                      " Try clearer product photos, then attach them again.")
+            problem = str(res.get("problem") or "Please try again.")
+            answer = f"The ranking job did not complete: {problem}"
+            if "busy" not in problem.lower():  # a busy AI service is not the photos' fault
+                answer += " Attach the images again when you're ready."
         elif status == campaign_jobs.CANCELLED:
             answer = "The ranking job was cancelled and nothing was saved. Attach SKU images again when you're ready to rank."
         else:

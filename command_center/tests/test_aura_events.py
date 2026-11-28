@@ -24,12 +24,12 @@ def _event(sess, event, job_id=None):
 
 def test_uploads_ready_returns_audience_form(fake_db):
     sess = _sess(token="tok-ev-up")
-    assert aura_agent.stage_uploads(sess, [("a.png", "image/png", _png()), ("b.png", "image/png", _png())])["staged"] == 2
+    assert aura_agent.stage_uploads(sess, [(f"{n}.png", "image/png", _png()) for n in "abc"])["staged"] == 3
     resp = _event(sess, "uploads_ready")
-    assert resp["ok"] is True and resp["answer"].startswith("2 image(s) attached")
+    assert resp["ok"] is True and resp["answer"].startswith("3 image(s) attached")
     form = resp["input_form"]
     assert form["kind"] == "audience" and form["submit_label"] == "Start ranking" and "meta" not in form
-    assert resp["attached_images"] == 2
+    assert resp["attached_images"] == 3
 
 
 def test_uploads_ready_without_images_asks_to_attach(fake_db):
