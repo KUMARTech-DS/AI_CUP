@@ -35,6 +35,7 @@ import aura_guard as guard
 import campaign_jobs
 import campaign_service as camp_svc
 import chatbot
+import vertex_models
 import geo_analysis
 import geo_proximity
 
@@ -2152,20 +2153,30 @@ def run_agent(
 
     try:
         vertexai.init(project=project, location=os.getenv("VERTEX_LOCATION", "asia-south1"))
-        model = GenerativeModel(
-            os.getenv("VERTEX_CHAT_MODEL", "gemini-2.5-flash"),
-            system_instruction=[AURA_SYSTEM],
-            tools=[Tool(function_declarations=_tool_declarations())],
-            safety_settings=guard.vertex_safety_settings(),
-            generation_config={"temperature": 0.2, "max_output_tokens": 1200},
-        )
+        tool_decls = [Tool(function_declarations=_tool_declarations())]
+        models: dict[str, Any] = {}
+
+        def _generate(contents: Any) -> Any:
+            """Default model, then the fallback model when the default is busy or unavailable."""
+            def _one(name: str) -> Any:
+                if name not in models:
+                    models[name] = GenerativeModel(
+                        name,
+                        system_instruction=[AURA_SYSTEM],
+                        tools=tool_decls,
+                        safety_settings=guard.vertex_safety_settings(),
+                        generation_config={"temperature": 0.2, "max_output_tokens": 1200},
+                    )
+                return models[name].generate_content(contents)
+            return vertex_models.call_with_fallback(
+                vertex_models.primary_model(), _one, request_id=request_id, label="aura")
         contents: list[Any] = [
             Content(role=r, parts=[Part.from_text(t)]) for r, t in state.history
         ]
         contents.append(Content(role="user", parts=[Part.from_text(user_blob)]))
 
         for _round in range(MAX_TOOL_ROUNDS):
-            response = model.generate_content(contents)
+            response = _generate(contents)
             calls = _extract_function_calls(response)
             text = _response_text(response)
             if not calls:
@@ -2202,7 +2213,7 @@ def run_agent(
             if pending is not None or form is not None:
                 break
         else:
-            wrap = model.generate_content(
+            wrap = _generate(
                 contents
                 + [Content(role="user", parts=[Part.from_text("Stop using tools. Briefly summarise what was done and the key findings.")])]
             )

@@ -12,6 +12,8 @@ import os
 from dataclasses import dataclass, field
 from typing import Any, Callable, Optional
 
+import vertex_models
+
 log = logging.getLogger("command_center.gemini_grounded")
 
 
@@ -40,7 +42,7 @@ def enabled() -> bool:
 
 
 def model_name() -> str:
-    return os.getenv("GEO_GROUNDING_MODEL", "gemini-2.5-flash")
+    return vertex_models.primary_model("GEO_GROUNDING_MODEL")
 
 
 # Test hook: replaces the Vertex call; receives the prompt, returns a GroundedAnswer.
@@ -89,16 +91,23 @@ def ask(prompt: str, *, request_id: str = "-") -> GroundedAnswer:
         from google.genai import types  # type: ignore
     except ImportError as exc:
         raise GroundingUnavailable(f"google-genai not installed: {exc}") from exc
+    used = {"model": model}
     try:
         client = genai.Client(vertexai=True, project=project, location=location)
-        resp = client.models.generate_content(
-            model=model,
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                tools=[types.Tool(google_search=types.GoogleSearch())],
-                temperature=0.2,
-            ),
-        )
+
+        def _one(name: str) -> Any:
+            used["model"] = name
+            return client.models.generate_content(
+                model=name,
+                contents=prompt,
+                config=types.GenerateContentConfig(
+                    tools=[types.Tool(google_search=types.GoogleSearch())],
+                    temperature=0.2,
+                ),
+            )
+
+        resp = vertex_models.call_with_fallback(model, _one, request_id=request_id, label="grounded")
+        model = used["model"]  # the model that actually answered (the fallback if the default was busy)
     except Exception as exc:
         log.exception("request_id=%s grounded call failed model=%s location=%s", request_id, model, location)
         raise GroundingUnavailable(f"grounded call failed: {exc}") from exc

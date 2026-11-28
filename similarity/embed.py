@@ -6,6 +6,7 @@ import hashlib
 import logging
 import math
 import struct
+import time
 from typing import List, TYPE_CHECKING
 
 from similarity.settings import settings
@@ -14,6 +15,29 @@ if TYPE_CHECKING:
     from similarity.gcs_io import GcsImage
 
 log = logging.getLogger("similarity.embed")
+
+RETRY_DELAY_SEC = 2.0  # one short retry when Vertex answers "busy" before reporting ai_busy
+
+
+class UnsupportedImage(ValueError):
+    """The embedding model cannot read this image type (e.g. iPhone HEIC). HTTP 400 "unsupported_image"."""
+
+
+class AIServiceBusy(RuntimeError):
+    """Vertex AI is out of quota / capacity right now. HTTP 503 "ai_busy"."""
+
+
+def _is_transient(exc: BaseException) -> bool:
+    try:
+        from google.api_core import exceptions as gx  # type: ignore
+    except ImportError:  # pragma: no cover
+        return False
+    return isinstance(exc, (gx.ResourceExhausted, gx.TooManyRequests, gx.ServiceUnavailable,
+                            gx.DeadlineExceeded, gx.InternalServerError))
+
+
+def _is_unsupported(exc: BaseException) -> bool:
+    return "unsupported image content" in str(exc).lower()
 
 
 def cosine_similarity(a: List[float], b: List[float]) -> float:
@@ -76,7 +100,20 @@ def embed_image(image: "GcsImage") -> tuple[List[float], str]:
         except Exception as uri_exc:
             log.warning("Vertex GCS URI embed failed (%s); retrying with inline bytes", uri_exc)
             img = Image(image_bytes=image.data)
-        result = model.get_embeddings(image=img, dimension=dim)
+        for attempt in (1, 2):
+            try:
+                result = model.get_embeddings(image=img, dimension=dim)
+                break
+            except Exception as exc:
+                if _is_unsupported(exc):
+                    raise UnsupportedImage("unsupported_image: only JPG and PNG images can be compared") from exc
+                if _is_transient(exc) and attempt == 1:
+                    log.warning("Vertex embedding busy (%s); retrying once", type(exc).__name__)
+                    time.sleep(RETRY_DELAY_SEC)
+                    continue
+                if _is_transient(exc):
+                    raise AIServiceBusy("ai_busy: the AI service is busy right now") from exc
+                raise
         emb = list(result.image_embedding or [])
         if not emb:
             raise RuntimeError("Vertex returned empty image embedding")

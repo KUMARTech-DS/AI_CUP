@@ -320,7 +320,7 @@ Only after cost approval:
 |---|---|
 | `ENABLE_VERTEX` | `true` |
 | `VERTEX_LOCATION` | `asia-south1` |
-| `VERTEX_MODEL` | `gemini-2.0-flash` (or approved model) |
+| `VERTEX_MODEL` | `gemini-3.5-flash` (fallback: `VERTEX_FALLBACK_MODEL=gemini-3.5-flash-lite`) |
 
 3. Grant `suffai-extraction-sa` **Vertex AI User**.
 4. Test Capture → upload → Review; without Vertex the worker abstains safely.

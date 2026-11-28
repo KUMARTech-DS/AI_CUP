@@ -181,3 +181,24 @@ test('campaigns: a Create & run campaign card sits right after step 5, above the
   assert.ok(at('id="startBar"') < at('Why Run It as a 1P Campaign'), 'and comes before the comparison section');
   assert.match(src, /id="launchBtn2"[^>]*>[^<]*<i[^>]*><\/i> Create &amp; run campaign/);
 });
+
+test('ads lab: only JPG/PNG are accepted (HEIC refused with a clear message) and at least 3 SKU images are required', () => {
+  const js = read('js/ads_lab.js'), html = read('ads_lab.html');
+  const { isHeic, isAllowedImage } = pageHelpers('ads_lab.html', ['isHeic', 'isAllowedImage']);
+  const f = (name, type) => ({ name, type });
+  assert.equal(isAllowedImage(f('a.jpg', 'image/jpeg')), true);
+  assert.equal(isAllowedImage(f('a.PNG', 'image/png')), true);
+  assert.equal(isAllowedImage(f('a.jpeg', '')), true, 'type missing: judged by extension');
+  assert.equal(isAllowedImage(f('IMG_0224.heic', 'image/heic')), false);
+  assert.equal(isAllowedImage(f('IMG_0224.heic', '')), false);
+  assert.equal(isAllowedImage(f('a.webp', 'image/webp')), false);
+  assert.equal(isAllowedImage(f('a.gif', 'image/gif')), false);
+  assert.equal(isHeic(f('IMG_1.HEIC', '')), true);
+  assert.equal(isHeic(f('x', 'image/heif')), true);
+  assert.equal(isHeic(f('a.png', 'image/png')), false);
+  assert.match(js, /const MIN_SKUS = 3;/);
+  assert.match(js, /iPhone HEIC photos are not supported/);
+  assert.match(js, /state\.assets\.length >= MIN_SKUS/, 'the run is blocked below the minimum');
+  assert.match(html, /accept="image\/jpeg,image\/png,\.jpg,\.jpeg,\.png"/);
+  assert.doesNotMatch(html, /\.heic/i, 'the file picker does not offer HEIC');
+});

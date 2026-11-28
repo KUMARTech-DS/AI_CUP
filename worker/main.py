@@ -27,6 +27,7 @@ from worker import db
 from worker.gcs_io import read_image
 from worker.settings import settings
 from worker.vertex_extract import extract_attributes
+from worker.vertex_models import AIServiceBusy
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("suffai-extraction")
@@ -253,6 +254,9 @@ def extract_http(body: ExtractRequest):
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except AIServiceBusy as exc:
+        # Stable code the Command Center turns into "AI service busy, try again" (and retries once).
+        raise HTTPException(status_code=503, detail="ai_busy: " + str(exc), headers={"Retry-After": "20"}) from exc
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:

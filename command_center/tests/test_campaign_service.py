@@ -79,7 +79,8 @@ def test_validate_submission_rejects_oversized_image():
 
 
 def test_validate_submission_normalises_fields():
-    sub = svc.validate_submission(ZARA, [IMG], brand_name=None, pin_codes=[" 560008 ", ""] + ["1"] * 60,
+    imgs = [svc.ImageInput(f"{i}.jpg", "image/jpeg", b"\xff\xd8\xff" + bytes([i])) for i in range(3)]
+    sub = svc.validate_submission(ZARA, imgs, brand_name=None, pin_codes=[" 560008 ", ""] + ["1"] * 60,
                                   age_group=" ", gender="F", rfm_segment=None)
     assert sub.brand == "Zara" and sub.pins[0] == "560008" and len(sub.pins) == 50
     assert (sub.age, sub.gender, sub.rfm) == (None, "F", None)

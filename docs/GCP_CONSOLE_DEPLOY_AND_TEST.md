@@ -389,7 +389,7 @@ Environment variables:
 | `PORT`            | `8080`             |
 | `ENABLE_VERTEX`   | `false`            |
 | `VERTEX_LOCATION` | `asia-south1`      |
-| `VERTEX_MODEL`    | `gemini-2.0-flash` |
+| `VERTEX_MODEL`    | `gemini-3.5-flash` |
 
 
 
@@ -728,7 +728,7 @@ NEXT_PUBLIC_API_URL={API_URL}
 PORT=8080
 ENABLE_VERTEX=false
 VERTEX_LOCATION=asia-south1
-VERTEX_MODEL=gemini-2.0-flash
+VERTEX_MODEL=gemini-3.5-flash
 ```
 
 

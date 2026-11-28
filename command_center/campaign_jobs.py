@@ -437,10 +437,27 @@ def job_view(job: dict[str, Any], progress: Optional[dict[str, Any]] = None) -> 
 
 _JOB_ERRORS = {
     "all_failed": "None of the images could be processed. Try clearer product photos.",
+    "ai_busy": "The AI service is busy right now. Please try again in a few minutes.",
+    "unsupported_format": "These images are in a format we cannot read. Please use JPG or PNG.",
     "unavailable": "The ranking service is temporarily unavailable.",
     "not_found": "The campaign for this job no longer exists.",
     "enqueue_failed": "The job could not be scheduled.",
 }
+
+
+def _failure_code(campaign_id: str) -> str:
+    """Why every image failed: the AI service was busy, the format was unreadable, or something else."""
+    try:
+        rows = brand_camp.list_campaign_skus(campaign_id, limit=500)
+    except Exception:
+        log.warning("could not read failure reasons campaign=%s", campaign_id, exc_info=True)
+        return "all_failed"
+    reasons = [f"{r.get('extract_error') or ''} {r.get('compare_error') or ''}" for r in rows]
+    if any(svc.BUSY_MSG in t for t in reasons):
+        return "ai_busy"
+    if reasons and all(svc.UNSUPPORTED_MSG in t for t in reasons):
+        return "unsupported_format"
+    return "all_failed"
 
 
 def svc_public_error(code: Optional[str]) -> Optional[str]:
@@ -662,8 +679,9 @@ def run_chunk(job_id: str, *, enqueue_next: bool = True) -> dict[str, Any]:
         if not _is_active(job_id):
             return {"ok": True, "status": CANCELLED, "progress": progress}
         if progress["done"] == 0:
-            _finish(job_id, "failed", error_code="all_failed", progress=progress,
-                    campaign_status="error", campaign_error="No images could be processed")
+            code = _failure_code(cid)
+            _finish(job_id, "failed", error_code=code, progress=progress,
+                    campaign_status="error", campaign_error=_JOB_ERRORS.get(code, "No images could be processed"))
             return {"ok": True, "status": "failed", "progress": progress}
         _personalise(job_id, cid, progress)
         if not _finish(job_id, "succeeded", progress=progress, campaign_status="ranked"):

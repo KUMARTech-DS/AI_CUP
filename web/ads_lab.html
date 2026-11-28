@@ -157,11 +157,11 @@
             </div>
             <button type="button" id="clearSkus" class="icon-btn" title="Remove all selected images" aria-label="Remove all selected images" disabled><i class="fa-solid fa-rotate-right text-[12px]"></i></button>
           </div>
-        <input type="file" id="fileInput" multiple accept="image/*" class="hidden">
+        <input type="file" id="fileInput" multiple accept="image/jpeg,image/png,.jpg,.jpeg,.png" class="hidden">
         <div id="dropzone" role="button" tabindex="0" aria-describedby="skuErr" aria-label="Upload SKU images: click or drop files" class="upload-zone upload-zone-lg rounded-2xl flex flex-col items-center justify-center text-center p-5 cursor-pointer">
           <i class="fa-solid fa-cloud-arrow-up text-4xl text-[#6B3A55] mb-2"></i>
           <span class="text-base text-[#3B2733] font-semibold">Click or drop your SKU images here</span>
-          <span class="text-xs text-[#8A7480] mt-1.5">JPG or PNG, any file name. Add as many as you like; each one is ranked for the audience you choose below.</span>
+          <span class="text-xs text-[#8A7480] mt-1.5">JPG or PNG only, at least 3 images. Add as many as you like; each one is ranked for the audience you choose below.</span>
         </div>
         <p id="skuErr" class="field-err" aria-live="polite"></p>
         <div id="thumbs" class="thumbs" aria-label="Selected SKUs"></div>

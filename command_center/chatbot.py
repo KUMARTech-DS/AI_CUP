@@ -16,6 +16,8 @@ from fastapi import HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+import vertex_models
+
 log = logging.getLogger("command_center.chatbot")
 
 CHAT_SYSTEM = """Role and Purpose
@@ -338,7 +340,7 @@ def call_vertex_chat(
 ) -> str:
     project = os.getenv("GOOGLE_CLOUD_PROJECT") or os.getenv("GCP_PROJECT") or ""
     location = os.getenv("VERTEX_LOCATION", "asia-south1")
-    model_name = os.getenv("VERTEX_CHAT_MODEL", "gemini-2.5-flash")
+    model_name = vertex_models.primary_model()
     if not project:
         log.error("request_id=%s Vertex chat: GOOGLE_CLOUD_PROJECT is not set", request_id)
         raise HTTPException(status_code=503, detail=ai_unavailable_detail(request_id))
@@ -364,8 +366,10 @@ def call_vertex_chat(
 
     try:
         vertexai.init(project=project, location=location)
-        model = GenerativeModel(model_name)
-        resp = model.generate_content(prompt)
+        resp = vertex_models.call_with_fallback(
+            model_name, lambda name: GenerativeModel(name).generate_content(prompt),
+            request_id=request_id, label="chat",
+        )
         text = getattr(resp, "text", None) or ""
         if not text and getattr(resp, "candidates", None):
             parts = []
@@ -458,5 +462,5 @@ def run_chat(
         "ok": True,
         "answer": answer,
         "request_id": request_id,
-        "model": os.getenv("VERTEX_CHAT_MODEL", "gemini-2.5-flash"),
+        "model": vertex_models.primary_model(),
     }

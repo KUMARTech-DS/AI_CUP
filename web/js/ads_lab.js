@@ -14,6 +14,7 @@
       size: { keys: ['sizes', 'size_counts', 'size_distribution'] },
       brand: { keys: ['brands', 'brand_counts', 'brand_distribution'] }
     };
+    const MIN_SKUS = 3; // a ranking job needs more than 2 SKU images (the server enforces the same minimum)
     const apiBase = () => (window.DASHBOARD_API || '').replace(/\/$/, '');
     const endpoint = (path) => (apiBase() ? apiBase() : '') + path;
     let session = SuffaiSession.getSession() || {};
@@ -193,7 +194,8 @@
       const errs = {
         brand: brand ? '' : 'Brand name is required.',
         pins: selectedPinCodes().length ? '' : 'Select at least one PIN code.',
-        skus: state.assets.length ? '' : 'Upload at least one SKU image.',
+        skus: state.assets.length >= MIN_SKUS ? ''
+          : `Upload at least ${MIN_SKUS} SKU images${state.assets.length ? ` (you have ${state.assets.length})` : ''}.`,
       };
       $('brandErr').textContent = errs.brand;
       $('filterBrand').setAttribute('aria-invalid', String(!!errs.brand));
@@ -201,7 +203,7 @@
       $('msArea').classList.toggle('invalid', !!errs.pins);
       $('skuErr').textContent = errs.skus;
       $('dropzone').classList.toggle('invalid', !!errs.skus);
-      const missing = [errs.brand && 'Brand Name', errs.pins && 'PIN Codes', errs.skus && 'SKU images'].filter(Boolean);
+      const missing = [errs.brand && 'Brand Name', errs.pins && 'PIN Codes', errs.skus && `SKU images (min ${MIN_SKUS})`].filter(Boolean);
       if (missing.length) showRunError(`Please fill in the required fields: ${missing.join(', ')}.`, 'required');
       else if ($('runError').dataset.kind === 'required') showRunError('');
       return Object.keys(errs).find(k => errs[k]) || '';
@@ -1005,20 +1007,36 @@
       $('thumbs').innerHTML = state.assets.map((x, i) => `<div class="thumb"><div class="ph"><img src="${esc(x.src)}" alt="${esc(x.file.name)}"></div>
         <small title="${esc(x.file.name)}">${esc(x.file.name)}</small>
         <button type="button" class="rm" data-rm="${i}" aria-label="Remove ${esc(x.file.name)}"><i class="fa-solid fa-xmark"></i></button></div>`).join('');
-      $('uploadSummary').textContent = n ? `${n} SKU image${n === 1 ? '' : 's'} selected · run Extract & Rank to score ${n === 1 ? 'it' : 'them'}.` : 'No creatives uploaded.';
+      $('uploadSummary').textContent = !n ? `No creatives uploaded. Add at least ${MIN_SKUS} SKU images.`
+        : n < MIN_SKUS ? `${n} SKU image${n === 1 ? '' : 's'} selected · add ${MIN_SKUS - n} more (minimum ${MIN_SKUS}).`
+        : `${n} SKU images selected · run Extract & Rank to score them.`;
       $('runButton').disabled = state.loading;
       $('clearSkus').disabled = state.loading || !n;
       refreshForFilters();
       if (!state.metrics) renderCreatives();
     }
+    /* Only JPG and PNG are accepted (HEIC from iPhones and other formats are refused before any job starts). */
+    const isHeic = (f) => /\.(heic|heif)$/i.test(f.name || '') || /^image\/hei[cf]/i.test(f.type || '');
+    const isAllowedImage = (f) => /^image\/(jpeg|png)$/i.test(f.type || '') || (!f.type && /\.(jpe?g|png)$/i.test(f.name || ''));
+    const nameList = (files) => files.slice(0, 3).map(f => f.name).join(', ') + (files.length > 3 ? ` and ${files.length - 3} more` : '');
     async function processFiles(fileList) {
-      const chosen = Array.from(fileList || []).filter(f => f.type && f.type.startsWith('image/'));
-      if (!chosen.length) { showRunError('Please choose image files (JPG or PNG).'); return; }
+      const all = Array.from(fileList || []);
+      const chosen = all.filter(isAllowedImage);
+      const rejected = all.filter(f => !isAllowedImage(f));
+      const notes = [];
+      if (rejected.length) {
+        const heic = rejected.filter(isHeic);
+        notes.push(heic.length
+          ? `iPhone HEIC photos are not supported (${nameList(heic)}). Please export them as JPG or PNG and add them again.`
+          : `Only JPG and PNG images are supported (${nameList(rejected)} skipped).`);
+      }
+      if (!chosen.length) { showRunError(notes.join(' ') || 'Please choose JPG or PNG images.'); return; }
       try {
         const known = new Set(state.assets.map(a => a.file.name + '|' + a.file.size));
         const fresh = chosen.filter(f => !known.has(f.name + '|' + f.size));
         state.assets = state.assets.concat(await Promise.all(fresh.map(readAsDataUrl))); // add to the set, skip duplicates
-        showRunError(fresh.length < chosen.length ? `${chosen.length - fresh.length} duplicate image(s) skipped.` : '');
+        if (fresh.length < chosen.length) notes.push(`${chosen.length - fresh.length} duplicate image(s) skipped.`);
+        showRunError(notes.join(' '));
         if (fresh.length) assetsChanged(); // all duplicates: keep the current ranking
         if (agentAutoRunAfterFiles && state.assets.length) {
           agentAutoRunAfterFiles = false;
@@ -1391,7 +1409,7 @@
 
     function stepStatus() {
       return {
-        opportunity: selectedPinCodes().length > 0 && state.assets.length > 0 && !!(lockedBrand || ($('filterBrand').value || '').trim()),
+        opportunity: selectedPinCodes().length > 0 && state.assets.length >= MIN_SKUS && !!(lockedBrand || ($('filterBrand').value || '').trim()),
         job: !!(state.job && state.job.status === 'succeeded') || campaignReady(),
         runmode: !!(state.campaign && ['configured', 'exported', 'launched'].includes(state.campaign.status)),
       };

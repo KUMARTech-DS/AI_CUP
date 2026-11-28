@@ -199,7 +199,7 @@ Env set by the script (defaults):
 - `CORS_ORIGINS=*`
 - `ENABLE_VERTEX=true` (required for `/v1/chat`)
 - `VERTEX_LOCATION=asia-south1`
-- `VERTEX_CHAT_MODEL=gemini-2.5-flash`
+- `VERTEX_CHAT_MODEL=gemini-3.5-flash` (fallback `VERTEX_FALLBACK_MODEL=gemini-3.5-flash-lite`)
 
 Cloud Run SA needs **Vertex AI User** for chat.
 

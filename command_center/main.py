@@ -60,6 +60,7 @@ import aura_guard  # noqa: E402
 import campaign_jobs  # noqa: E402
 import campaign_service as camp_svc  # noqa: E402
 import chatbot  # noqa: E402
+import vertex_models  # noqa: E402
 import geo_analysis  # noqa: E402
 import geo_market  # noqa: E402
 import geo_proximity as geo_prox  # noqa: E402
@@ -645,7 +646,7 @@ def health():
         "gcs_bucket": bool(os.getenv("GCS_IMAGE_BUCKET")),
         "database_url": bool(os.getenv("DATABASE_URL")),
         "enable_vertex": _env_bool("ENABLE_VERTEX", True),
-        "vertex_chat_model": os.getenv("VERTEX_CHAT_MODEL", "gemini-2.5-flash"),
+        "vertex_chat_model": vertex_models.primary_model(),
         "metrics_json": METRICS_JSON.is_file(),
         "chat": True,
         "similarity_url": bool(os.getenv("SIMILARITY_URL")),
@@ -1682,7 +1683,7 @@ def geo_brief_core(body: GeoBriefRequest, sess: Optional[dict[str, Any]]) -> dic
         "ok": True,
         "fallback": False,
         "request_id": request_id,
-        "model": os.getenv("VERTEX_CHAT_MODEL", "gemini-2.5-flash"),
+        "model": vertex_models.primary_model(),
         "decision": parsed["decision"],
         "model_decision": model_decision,
         "confidence": parsed["confidence"],

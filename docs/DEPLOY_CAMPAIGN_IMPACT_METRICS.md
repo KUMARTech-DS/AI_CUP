@@ -267,7 +267,8 @@ Errors from these routes are always `{"ok": false, "error": {"code", "message"},
 | Variable | Default | Meaning |
 |---|---|---|
 | `ENABLE_VERTEX` | — | Must be `true` for AURA to answer |
-| `VERTEX_CHAT_MODEL` | `gemini-2.0-flash` | Model used for the tool loop |
+| `VERTEX_CHAT_MODEL` | `gemini-3.5-flash` | Model used for the tool loop |
+| `VERTEX_FALLBACK_MODEL` | `gemini-3.5-flash-lite` | Tried once when the default is busy (429/503/timeout) or not available to the project |
 | `AURA_RATE_PER_MIN` | `20` | Chat messages per session per minute (uploads: half) |
 | `AURA_MAX_UPLOADS` | `10` | Max staged images per session |
 | `AURA_MAX_UPLOAD_MB` | `5` | Max size per image |
@@ -535,7 +536,7 @@ Use `--update-env-vars` so existing variables are kept.
 | Variable | Default | Purpose |
 |---|---|---|
 | `GEO_GROUNDING_ENABLED` | `true` | Turn grounded calls off (proximity becomes unverified and Yes is capped at Consider) |
-| `GEO_GROUNDING_MODEL` | `gemini-2.5-flash` | Model for store lookup and market check |
+| `GEO_GROUNDING_MODEL` | `gemini-3.5-flash` | Model for store lookup and market check |
 | `GEO_GROUNDING_LOCATION` | `global` | Vertex location for grounding |
 | `GEO_CITY` | `Bengaluru` | City searched for existing stores (bounding box validated) |
 | `GEO_STORE_CACHE_DAYS` | `7` | Store-location cache |

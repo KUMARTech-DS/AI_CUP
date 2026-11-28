@@ -17,7 +17,7 @@ Does **not** require redeploying `suffai-api` or `suffai-web`.
 | `GCS_IMAGE_BUCKET` | `{PROJECT}-suffai-garment-images` | yes |
 | `ENABLE_VERTEX` | `true` | yes to call Gemini |
 | `VERTEX_LOCATION` | `asia-south1` | recommended |
-| `VERTEX_MODEL` | `gemini-2.0-flash` | optional |
+| `VERTEX_MODEL` | `gemini-3.5-flash` | optional (fallback: `VERTEX_FALLBACK_MODEL`, default `gemini-3.5-flash-lite`) |
 | `DATABASE_URL` | see below | yes to persist |
 | `AUTO_ACCEPT_CONFIDENCE` | `0.90` | optional |
 

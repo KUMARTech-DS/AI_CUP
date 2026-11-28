@@ -420,49 +420,102 @@ def discard(sess: Optional[dict[str, Any]], campaign_id: str) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 
-def _call_extraction(*, extraction_url: str, bucket: str, object_key: str, token: Optional[str]) -> dict[str, Any]:
+# What a brand sees for a failed image. Stored in brand_skus.extract_error / compare_error and matched
+# by campaign_jobs to pick the job-level message, so keep these strings stable.
+BUSY_MSG = "AI service busy. Try again in a few minutes."
+UNSUPPORTED_MSG = "Unsupported image format. Use JPG or PNG."
+
+
+class PipelineError(Exception):
+    """A call to the extraction / similarity service failed. kind: busy | unsupported | other."""
+
+    def __init__(self, kind: str, status: Optional[int] = None, detail: str = ""):
+        super().__init__(f"{kind} status={status} {detail[:160]}")
+        self.kind = kind
+        self.status = status
+        self.detail = detail
+
+
+def _classify_http(status: int, detail: str) -> str:
+    d = detail.lower()
+    if "unsupported_image" in d or "unsupported image" in d:
+        return "unsupported"
+    # 503 alone can also mean "not configured", so only the services' explicit ai_busy marker counts.
+    if "ai_busy" in d or status in (429, 504):
+        return "busy"
+    return "other"
+
+
+def _retry_delays() -> list[float]:
+    """Seconds to wait before each retry of a busy call (default: two retries, after 4 s and 10 s)."""
+    raw = os.getenv("PIPELINE_RETRY_DELAYS", "4,10")
+    out: list[float] = []
+    for part in raw.split(","):
+        try:
+            out.append(max(0.0, float(part)))
+        except ValueError:
+            continue
+    return out
+
+
+def _post_json(url: str, make_body: Callable[[], dict[str, Any]], *, token: Optional[str], timeout: int) -> dict[str, Any]:
+    """POST JSON; retry only when the service says it is busy (or does not answer). Raises PipelineError."""
+    import socket
+    import urllib.error
     import urllib.request
 
-    body = json.dumps(
-        {
+    delays = _retry_delays()
+    for attempt in range(len(delays) + 1):
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(make_body()).encode("utf-8"),  # fresh body each try (new idempotency key)
+            method="POST",
+            headers={
+                "Content-Type": "application/json",
+                **({"Authorization": f"Bearer {token}"} if token else {}),
+            },
+        )
+        status: Optional[int] = None
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            status = exc.code
+            detail = exc.read().decode("utf-8", "replace")[:600]
+            kind = _classify_http(status, detail)
+        except (urllib.error.URLError, socket.timeout, TimeoutError, ConnectionError) as exc:
+            detail, kind = str(exc), "busy"  # no answer in time: treat like busy
+        if kind == "busy" and attempt < len(delays):
+            log.warning("pipeline busy url=%s status=%s; retry %s/%s in %ss", url, status, attempt + 1, len(delays), delays[attempt])
+            time.sleep(delays[attempt])
+            continue
+        raise PipelineError(kind, status, detail)
+    raise PipelineError("other")  # unreachable
+
+
+def _call_extraction(*, extraction_url: str, bucket: str, object_key: str, token: Optional[str]) -> dict[str, Any]:
+    return _post_json(
+        f"{extraction_url}/v1/extract",
+        lambda: {
             "gcs_object_key": object_key,
             "gcs_bucket": bucket,
             "target_type": "garment",
             "idempotency_key": f"ads-lab-campaign-{uuid.uuid4().hex}",
-        }
-    ).encode("utf-8")
-    req = urllib.request.Request(
-        f"{extraction_url}/v1/extract",
-        data=body,
-        method="POST",
-        headers={
-            "Content-Type": "application/json",
-            **({"Authorization": f"Bearer {token}"} if token else {}),
         },
+        token=token,
+        timeout=120,
     )
-    with urllib.request.urlopen(req, timeout=120) as resp:
-        return json.loads(resp.read().decode("utf-8"))
 
 
 def _call_compare_pins(
     *, similarity_url: str, bucket: str, object_key: str, pin_codes: list[str], token: Optional[str]
 ) -> dict[str, Any]:
-    import urllib.request
-
-    body = json.dumps(
-        {"gcs_bucket": bucket, "gcs_object_key": object_key, "pin_codes": pin_codes, "topk": 5}
-    ).encode("utf-8")
-    req = urllib.request.Request(
+    return _post_json(
         f"{similarity_url.rstrip('/')}/v1/similarity/compare-pins",
-        data=body,
-        method="POST",
-        headers={
-            "Content-Type": "application/json",
-            **({"Authorization": f"Bearer {token}"} if token else {}),
-        },
+        lambda: {"gcs_bucket": bucket, "gcs_object_key": object_key, "pin_codes": pin_codes, "topk": 5},
+        token=token,
+        timeout=180,
     )
-    with urllib.request.urlopen(req, timeout=180) as resp:
-        return json.loads(resp.read().decode("utf-8"))
 
 
 def resolve_brand(sess: Optional[dict[str, Any]], requested: Optional[str]) -> str:
@@ -489,6 +542,23 @@ class Submission:
     images: list[ImageInput]
 
 
+def min_sku_images() -> int:
+    """Smallest number of SKU images a ranking job accepts (env MIN_SKU_IMAGES, default 3)."""
+    try:
+        return max(1, int(os.getenv("MIN_SKU_IMAGES", "3")))
+    except ValueError:
+        return 3
+
+
+def image_format(data: bytes) -> Optional[str]:
+    """'jpg' or 'png' judged from the file bytes (not the filename or the browser's claimed type)."""
+    if data[:3] == b"\xff\xd8\xff":
+        return "jpg"
+    if data[:8] == b"\x89PNG\r\n\x1a\n":
+        return "png"
+    return None
+
+
 def validate_submission(
     sess: Optional[dict[str, Any]],
     images: Sequence[ImageInput],
@@ -507,6 +577,17 @@ def validate_submission(
     usable = [img for img in images if img.content_type and img.content_type.startswith("image/")]
     if not usable:
         raise ServiceError("invalid_input", "At least one image file is required", 400)
+    bad = [img.filename or "image" for img in usable if image_format(img.data) is None]
+    if bad:
+        shown = ", ".join(bad[:3]) + (f" and {len(bad) - 3} more" if len(bad) > 3 else "")
+        raise ServiceError(
+            "invalid_input",
+            f"Only JPG and PNG images are supported ({shown}). Export iPhone HEIC photos as JPG first.",
+            400,
+        )
+    need = min_sku_images()
+    if len(usable) < need:
+        raise ServiceError("invalid_input", f"Upload at least {need} SKU images (you uploaded {len(usable)}).", 400)
     for img in usable:
         if len(img.data) > max_image_bytes:
             raise ServiceError(
@@ -623,9 +704,11 @@ def extract_sku(pctx: PipelineContext, object_key: str) -> dict[str, Any]:
         )
     except Exception as exc:
         log.exception("Extract failed key=%s", object_key)
-        # Raw exception text (URLs, hosts) is logged above; brands only see a generic reason.
+        # Raw exception text (URLs, hosts) is logged above; brands only see a short, safe reason.
+        reason = {"busy": BUSY_MSG, "unsupported": UNSUPPORTED_MSG}.get(
+            getattr(exc, "kind", ""), "attribute extraction failed")
         return {"attributes": {"brand": pctx.brand}, "raw_result": {}, "extract_ok": False,
-                "extract_error": "attribute extraction failed"}
+                "extract_error": reason}
     raw = payload.get("result") or {}
     attrs = extracted_attributes(raw, pctx.brand)
     if not any(attrs.get(k) for k in ("color", "name", "material", "pattern", "size")):
@@ -700,7 +783,8 @@ def compare_sku(
         brand_camp.upsert_pin_scores(sku_uuid, per_pin)
     except Exception as exc:
         log.exception("compare-pins failed sku=%s", sku_uuid)
-        compare_err = "similarity comparison failed"
+        compare_err = {"busy": BUSY_MSG, "unsupported": UNSUPPORTED_MSG}.get(
+            getattr(exc, "kind", ""), "similarity comparison failed")
     a_fit = brand_camp.attr_fit_score(attrs, pctx.profile)
     rank_score = brand_camp.blend_rank_score(sim_fit=sim_fit, freq_coverage=freq_cov, attr_fit=a_fit)
     return {

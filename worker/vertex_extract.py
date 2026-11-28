@@ -9,6 +9,7 @@ from typing import Any, Dict
 import vertexai
 from vertexai.generative_models import GenerationConfig, GenerativeModel, Part
 
+from worker import vertex_models
 from worker.gcs_io import GcsImage
 from worker.result_utils import decide_review_status, min_confidence, normalize_result, parse_json_response
 from worker.settings import settings
@@ -59,9 +60,8 @@ def extract_attributes(image: GcsImage) -> Dict[str, Any]:
     if not settings.PROJECT_ID:
         raise RuntimeError("GOOGLE_CLOUD_PROJECT / GCP_PROJECT is required for Vertex")
 
-    model_name = settings.VERTEX_MODEL
+    model_name = vertex_models.primary_model()
     vertexai.init(project=settings.PROJECT_ID, location=settings.VERTEX_LOCATION)
-    model = GenerativeModel(model_name)
 
     prompt = (
         SYSTEM_PROMPT
@@ -75,13 +75,29 @@ def extract_attributes(image: GcsImage) -> Dict[str, Any]:
         response_mime_type="application/json",
     )
 
+    used = {"model": model_name}
+
+    def _generate(name: str):
+        used["model"] = name
+        model = GenerativeModel(name)
+        try:
+            part = Part.from_uri(image.gs_uri, mime_type=image.content_type)
+            return model.generate_content([prompt, part], generation_config=gen_cfg)
+        except Exception as uri_exc:
+            if vertex_models.is_transient(uri_exc):
+                raise  # quota / capacity: inline bytes would hit the same limit (and double the wait)
+            log.warning("Vertex GCS URI failed (%s); retrying with inline bytes", uri_exc)
+            part = Part.from_data(data=image.data, mime_type=image.content_type)
+            return model.generate_content([prompt, part], generation_config=gen_cfg)
+
     try:
-        part = Part.from_uri(image.gs_uri, mime_type=image.content_type)
-        response = model.generate_content([prompt, part], generation_config=gen_cfg)
-    except Exception as uri_exc:
-        log.warning("Vertex GCS URI failed (%s); retrying with inline bytes", uri_exc)
-        part = Part.from_data(data=image.data, mime_type=image.content_type)
-        response = model.generate_content([prompt, part], generation_config=gen_cfg)
+        response = vertex_models.call_with_fallback(model_name, _generate, label="extract")
+    except Exception as exc:
+        if vertex_models.is_transient(exc):
+            log.error("Gemini busy on every model (%s): %s", ", ".join(vertex_models.model_chain(model_name)), exc)
+            raise vertex_models.AIServiceBusy("The AI service is busy right now") from exc
+        raise
+    model_name = used["model"]  # the model that actually answered
 
     text = getattr(response, "text", None) or ""
     if not text and getattr(response, "candidates", None):

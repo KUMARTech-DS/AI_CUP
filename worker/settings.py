@@ -16,7 +16,7 @@ class WorkerSettings:
     DATABASE_URL = os.getenv("DATABASE_URL", "")
     ENABLE_VERTEX = _bool("ENABLE_VERTEX", False)
     VERTEX_LOCATION = os.getenv("VERTEX_LOCATION", "asia-south1")
-    VERTEX_MODEL = os.getenv("VERTEX_MODEL", "gemini-2.0-flash")
+    VERTEX_MODEL = os.getenv("VERTEX_MODEL", "gemini-3.5-flash")  # fallback: VERTEX_FALLBACK_MODEL (gemini-3.5-flash-lite)
     # Auto-complete when min field confidence >= this; else NEEDS_REVIEW
     AUTO_ACCEPT_CONFIDENCE = float(os.getenv("AUTO_ACCEPT_CONFIDENCE", "0.90"))
     MAX_IMAGE_BYTES = int(os.getenv("MAX_IMAGE_BYTES", str(12 * 1024 * 1024)))

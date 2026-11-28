@@ -99,7 +99,7 @@ Export for deploy scripts when needed:
 export GCS_IMAGE_BUCKET="${GCS_IMAGE_BUCKET:-${GOOGLE_CLOUD_PROJECT}-suffai-garment-images}"
 export ENABLE_VERTEX=true
 export VERTEX_LOCATION=asia-south1
-export VERTEX_CHAT_MODEL=gemini-2.5-flash
+export VERTEX_CHAT_MODEL=gemini-3.5-flash
 ```
 
 ---
