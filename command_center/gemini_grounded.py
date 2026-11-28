@@ -41,6 +41,28 @@ def enabled() -> bool:
     return _env_bool("ENABLE_VERTEX", True) and _env_bool("GEO_GROUNDING_ENABLED", True)
 
 
+def thinking_level() -> Optional[str]:
+    """How hard Gemini 3 "thinks" before answering a Geo lookup (env GEO_THINKING_LEVEL).
+
+    Default LOW: on the same store lookup the model's default thinking took 184 s (65,000 thinking tokens)
+    and LOW took 13 s with the identical result. Allowed: minimal | low | medium | high; "default" keeps the
+    model's own default. MINIMAL is faster still but changed the answer in our test, so it is not the default.
+    Unset, empty or misspelled values give LOW (a typo must not silently bring back the slow behaviour)."""
+    raw = (os.getenv("GEO_THINKING_LEVEL") or "low").strip().lower()
+    if raw in {"default", "model", "none", "off"}:
+        return None
+    return raw.upper() if raw in {"minimal", "low", "medium", "high"} else "LOW"
+
+
+def generation_config(types: Any, model: str) -> Any:
+    """Search-grounded request settings; the thinking level only applies to Gemini 3 models."""
+    kw: dict[str, Any] = {"tools": [types.Tool(google_search=types.GoogleSearch())], "temperature": 0.2}
+    level = thinking_level()
+    if level and model.startswith("gemini-3"):
+        kw["thinking_config"] = types.ThinkingConfig(thinking_level=level)
+    return types.GenerateContentConfig(**kw)
+
+
 def model_name() -> str:
     return vertex_models.primary_model("GEO_GROUNDING_MODEL")
 
@@ -100,10 +122,7 @@ def ask(prompt: str, *, request_id: str = "-") -> GroundedAnswer:
             return client.models.generate_content(
                 model=name,
                 contents=prompt,
-                config=types.GenerateContentConfig(
-                    tools=[types.Tool(google_search=types.GoogleSearch())],
-                    temperature=0.2,
-                ),
+                config=generation_config(types, name),
             )
 
         resp = vertex_models.call_with_fallback(model, _one, request_id=request_id, label="grounded")

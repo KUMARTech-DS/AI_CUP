@@ -85,6 +85,15 @@
       const pins = c.pin_codes || [];
       return `${c.brand_name || 'Brand'} · ${!pins.length ? 'All PINs' : pins.length <= 2 ? pins.join(', ') : pins.length + ' PINs'}${c.rfm_segment ? ' · ' + c.rfm_segment : ''}`;
     }
+    /* Headline is required, so it starts filled: the same wording AURA uses ("New <garment> picked for you"), built from
+       the hero creative's garment type. It follows the hero until the user types their own headline. */
+    const defaultHeadline = (sku) => `New ${String(((sku && sku.attributes) || {}).name || '').trim() || 'styles'} picked for you`.slice(0, 90);
+    let headAuto = true; // true while the headline is the generated one (never overwrite what the user typed)
+    function syncAutoHeadline() {
+      if (!headAuto || $('configFields').disabled) return;
+      const h = $('fHead'), v = defaultHeadline(skuById(state.focus || state.picked[0]));
+      if (h.value !== v) h.value = v;
+    }
     const campaignTitle = (c) => c.campaign_name || defaultName(c);
     const statusLabel = (s) => ({ draft: 'Draft', processing: 'Ranking…', ranked: 'Draft · Needs Setup', configured: 'Draft · Needs Setup', launched: 'Running', exported: 'Exported · Draft for 1P', ignored: 'Discarded', error: 'Error' }[s] || s);
     function todayIso() {
@@ -432,6 +441,7 @@
       $('configFields').disabled = false; // let people play with the sample
       $('fName').value = 'Your brand · Loyal';
       $('fHead').value = 'New beige shirts picked for you';
+      headAuto = false;
       $('campaignBudget').value = 25000;
       $('actionBar').hidden = false;
       $('launchBtn').innerHTML = '<i class="fa-solid fa-rocket"></i> Create &amp; run campaign';
@@ -472,7 +482,8 @@
       document.querySelectorAll('input[name="objective"]').forEach(r => { r.checked = r.value === (c.objective || 'consideration'); });
       const tpl = { ...defaultTemplates(brand, c.campaign_name), ...(c.message_template || {}) };
       $('fName').value = c.campaign_name || defaultName(c);
-      $('fHead').value = creative.headline || '';
+      headAuto = !creative.headline;
+      $('fHead').value = creative.headline || defaultHeadline(skuById(hero));
       $('fWa').value = tpl.whatsapp || '';
       $('fSms').value = tpl.sms || '';
       $('fCta').value = creative.cta || 'Shop now';
@@ -953,6 +964,7 @@
       ].map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('');
     }
     function renderAll() {
+      syncAutoHeadline();
       $('cHead').textContent = `${$('fHead').value.length}/90`;
       $('cWa').textContent = `${$('fWa').value.length}/1000`;
       $('cSms').textContent = `${$('fSms').value.length}/160`;
@@ -1062,9 +1074,13 @@
       return body;
     }
     $('form').addEventListener('input', (e) => {
+      if (e.target.id === 'fHead') headAuto = false; // the user is writing their own headline
       renderAll();
       if (e.target.id === 'campaignDays' || e.target.name === 'objective') scheduleRecommendation();
       if (e.target.id === 'campaignBudget') scheduleEstimate();
+    });
+    $('fHead').addEventListener('blur', () => { // a required field must not be left empty: bring the default back
+      if (!$('fHead').value.trim() && !$('configFields').disabled) { headAuto = true; renderAll(); }
     });
     $('form').addEventListener('submit', (e) => e.preventDefault()); // Enter in a field must not reload the page
     $('form').addEventListener('change', (e) => { renderAll(); if (e.target.name === 'objective') scheduleRecommendation(); });

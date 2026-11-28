@@ -217,3 +217,16 @@ test('ads lab + AURA: a tracked job closes the pop-up, and a rejected pick disar
   assert.match(js, /t === 'track_job'[\s\S]{0,300}closeRunModal\(\{ restoreFocus: false \}\)/, 'AURA starting a job closes the glass window');
   assert.match(js, /if \(!chosen\.length\) \{ agentAutoRunAfterFiles = false;/, 'nothing usable picked: auto-run is cleared');
 });
+
+test('campaigns: the required Headline starts filled, with the same wording AURA uses', () => {
+  const { defaultHeadline } = pageHelpers('campaigns.html', ['defaultHeadline']);
+  assert.equal(defaultHeadline({ attributes: { name: 'kurta' } }), 'New kurta picked for you');
+  assert.equal(defaultHeadline({ attributes: { name: '  jeans ' } }), 'New jeans picked for you');
+  assert.equal(defaultHeadline({ attributes: {} }), 'New styles picked for you');
+  assert.equal(defaultHeadline(undefined), 'New styles picked for you');
+  assert.ok(defaultHeadline({ attributes: { name: 'x'.repeat(200) } }).length <= 90, 'stays inside the 90-character limit');
+  const js = read('js/campaigns.js');
+  assert.match(js, /headAuto = !creative\.headline;/, 'a saved headline is kept, an empty one is generated');
+  assert.match(js, /function renderAll\(\) \{\s*syncAutoHeadline\(\);/, 'the default follows the hero creative');
+  assert.match(js, /if \(e\.target\.id === 'fHead'\) headAuto = false;/, 'typing takes over');
+});
