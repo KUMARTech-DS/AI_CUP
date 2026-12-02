@@ -5,17 +5,19 @@
 
 | Username | Password / ID | Role | Display Name |
 |---|---|---|---|
-| `admin1` | `123@admin` | `admin` | — |
-| `brand_adidas` | `6jQel8Wc2V` | `brand` | Adidas |
-| `brand_h_m` | `XCmIaHM1uy` | `brand` | H&M |
-| `brand_mango` | `GrV5XJtSsY` | `brand` | Mango |
-| `brand_nike` | `mnFZ8SPvoR` | `brand` | Nike |
-| `brand_tommy_hilfiger` | `5JTYKiVHbI` | `brand` | Tommy Hilfiger |
-| `brand_uniqlo` | `ExC2mkHeFc` | `brand` | Uniqlo |
-| `cust_68cb71fa` | `ahjlebPFnW` | `customer` | — |
-| `cust_68c28f57` | `C0ywVRul1D` | `customer` | — |
+| `admin1` | `4ylxiv4u32gHzMZK5T8d` | `admin` | — |
+| `brand_adidas` | `amS66Hw1AV` | `brand` | Adidas |
+| `brand_h_m` | `h0FL2rSpy6` | `brand` | H&M |
+| `brand_levi_s` | `8N3c1CxCOr` | `brand` | Levi's |
+| `brand_mango` | `fyVAV9VUIE` | `brand` | Mango |
+| `brand_nike` | `FpEUQpbRGw` | `brand` | Nike |
+| `brand_tommy_hilfiger` | `lS3oPtuGnN` | `brand` | Tommy Hilfiger |
+| `brand_uniqlo` | `ba7DDe2Ym3` | `brand` | Uniqlo |
+| `brand_zara` | `aPToDXb77R` | `brand` | Zara |
+| `cust_68cb71fa` | `KAKFiCNGfw` | `customer` | — |
+| `cust_68c28f57` | `hCqi0mqNOU` | `customer` | — |
 
-> **Note:** These appear to be test credentials. Keep them restricted to local or development environments. Avoid committing real passwords, API keys, or production credentials to a public repository.
+> **Note:** These are the live logins for the deployed app (set 2026-11-28). The other 68 customer logins are kept outside the repo.
 
 
 Multi-tenant B2B fashion demand intelligence on **Google Cloud**.  
@@ -59,7 +61,7 @@ docker compose up --build
 # API http://localhost:8080/docs  ·  Web http://localhost:8081
 ```
 
-Demo brand login: any listed brand · password `brand123`.
+Brand logins: see the Test Accounts table at the top.
 
 ## Tests
 
