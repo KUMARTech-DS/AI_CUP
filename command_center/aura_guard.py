@@ -509,6 +509,15 @@ class ConfirmationStore:
             return None
         return item["tool"], item["args"]
 
+    def clear_session(self, session_token: str) -> int:
+        """Drop every pending confirmation of one session (a new chat must not leave an action waiting)."""
+        mine = _hash(session_token or "")
+        with self._lock:
+            gone = [k for k, v in self._items.items() if v["sess"] == mine]
+            for k in gone:
+                self._items.pop(k, None)
+        return len(gone)
+
 
 # ---------------------------------------------------------------------------
 # Upload validation + staging

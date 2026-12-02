@@ -66,7 +66,7 @@
           <div class="flex items-start justify-between gap-3">
             <div>
               <h3 class="text-xs font-bold uppercase tracking-wider text-[#3B2733]"><i class="fa-solid fa-gears text-[#6B3A55] mr-2"></i>Extract &amp; Rank Job</h3>
-              <p id="jobNote" class="text-[10px] text-[#8A7480] mt-1">Select PINs, upload SKU images and press <b>Extract &amp; Rank SKUs</b>. You can leave this page; the job keeps running.</p>
+              <p id="jobNote" class="text-[10px] text-[#8A7480] mt-1">Add your brand, areas and 3+ photos, then press <b>Reveal my best sellers</b>. You can leave this page; the job keeps running.</p>
             </div>
             <div class="flex items-center gap-2 flex-none">
               <span id="jobStatusTag" class="tag hidden"></span>
@@ -103,7 +103,7 @@
           <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2 mb-3">
             <div><h3 class="text-sm font-bold text-[#3B2733]"><i class="fa-solid fa-layer-group text-[#6B3A55] mr-2"></i>Creative Ranking for This Segment</h3><p class="text-[10px] text-[#8A7480] mt-1">One card per uploaded file. While the job runs your images show here; ranks and scores appear when it finishes. Hover or click a card to bring it to the centre · use ‹ › or the arrow keys to browse.</p></div>
             <div class="flex items-center gap-2">
-              <span id="staleNote" class="stale hidden"><i class="fa-solid fa-triangle-exclamation"></i> Audience changed — run Extract &amp; Rank again</span>
+              <span id="staleNote" class="stale hidden"><i class="fa-solid fa-triangle-exclamation"></i> Audience changed — reveal the ranking again</span>
               <span id="rankCount" class="tag">0 creatives</span>
             </div>
           </div>
@@ -112,7 +112,7 @@
             <div id="demoRail"></div>
             <div class="demo-copy">
               <p id="demoTitle" class="font-display text-2xl text-[#F7EAF0]">Your SKUs will be ranked like this</p>
-              <p id="demoSub" class="text-xs text-[#C9A9B8] mt-1">Pick a brand and audience, upload SKU images, then <strong class="text-[#F3D58A]">Extract &amp; Rank</strong>. Hover any card to bring it to the centre.</p>
+              <p id="demoSub" class="text-xs text-[#C9A9B8] mt-1">Pick a brand and audience, add 3+ product photos, then press <strong class="text-[#F3D58A]">Reveal my best sellers</strong>. Hover any card to bring it to the centre.</p>
             </div>
           </div>
           <div id="rankStats" class="rank-stats hidden" aria-live="polite"></div>
@@ -152,26 +152,26 @@
         <section id="stepUpload" class="run-sec space-y-3" aria-labelledby="uploadTitle">
           <div class="flex items-start justify-between gap-3">
             <div>
-              <h2 id="uploadTitle" class="text-base font-bold text-[#3B2733] flex items-center gap-2.5"><span class="step-no">1</span> Upload your SKU images<span class="req" aria-hidden="true">*</span></h2>
-              <p class="text-xs text-[#8A7480] mt-1.5 ml-[34px]">Start here. These are the creatives that get extracted and ranked.</p>
+              <h2 id="uploadTitle" class="text-base font-bold text-[#3B2733] flex items-center gap-2.5"><span class="step-no">1</span> Which of your products will they want most?<span class="req" aria-hidden="true">*</span></h2>
+              <p class="text-xs text-[#8A7480] mt-1.5 ml-[34px]">Drop in your product photos. AI reads each one (colour, pattern, fabric, fit) and scores it against real shoppers.</p>
             </div>
             <button type="button" id="clearSkus" class="icon-btn" title="Remove all selected images" aria-label="Remove all selected images" disabled><i class="fa-solid fa-rotate-right text-[12px]"></i></button>
           </div>
         <input type="file" id="fileInput" multiple accept="image/jpeg,image/png,.jpg,.jpeg,.png" class="hidden">
         <div id="dropzone" role="button" tabindex="0" aria-describedby="skuErr" aria-label="Upload SKU images: click or drop files" class="upload-zone upload-zone-lg rounded-2xl flex flex-col items-center justify-center text-center p-5 cursor-pointer">
           <i class="fa-solid fa-cloud-arrow-up text-4xl text-[#6B3A55] mb-2"></i>
-          <span class="text-base text-[#3B2733] font-semibold">Click or drop your SKU images here</span>
-          <span class="text-xs text-[#8A7480] mt-1.5">JPG or PNG only, at least 3 images. Add as many as you like; each one is ranked for the audience you choose below.</span>
+          <span class="text-base text-[#3B2733] font-semibold">Drop your product photos here</span>
+          <span class="text-xs text-[#8A7480] mt-1.5">or click to browse · 3 or more photos · JPG or PNG. The more you add, the sharper the ranking.</span>
         </div>
         <p id="skuErr" class="field-err" aria-live="polite"></p>
         <div id="thumbs" class="thumbs" aria-label="Selected SKUs"></div>
-        <p id="uploadSummary" class="text-xs text-[#8A7480]">No creatives uploaded.</p>
+        <p id="uploadSummary" class="text-xs text-[#8A7480]">Your photos will appear here.</p>
         </section>
         <section id="stepSetup" class="run-sec run-sec-filters" aria-labelledby="setupTitle">
-          <h2 id="setupTitle" class="text-base font-bold text-[#3B2733] flex items-center gap-2.5"><span class="step-no">2</span> Choose the audience and start the run</h2>
-          <p class="text-xs text-[#8A7480] mt-1.5 ml-[34px]">These filters define the audience your creatives are ranked against.</p>
+          <h2 id="setupTitle" class="text-base font-bold text-[#3B2733] flex items-center gap-2.5"><span class="step-no">2</span> Who should love them?</h2>
+          <p class="text-xs text-[#8A7480] mt-1.5 ml-[34px]">Pick the shoppers you care about. We rank your photos by how closely each matches what they already buy.</p>
           <div class="setup-grid mt-5">
-            <div class="sg-brand"><label class="block text-[10px] text-[#8A7480] uppercase tracking-wider font-semibold">Brand Name<span class="req" aria-hidden="true">*</span><input id="filterBrand" type="text" class="field mt-1" placeholder="e.g. Nike" autocomplete="organization" required aria-describedby="brandErr" /></label>
+            <div class="sg-brand"><label class="block text-[10px] text-[#8A7480] uppercase tracking-wider font-semibold">Brand Name<span class="req" aria-hidden="true">*</span><input id="filterBrand" type="text" class="field mt-1" placeholder="Your brand, e.g. Nike" autocomplete="organization" required aria-describedby="brandErr" /></label>
           <p id="brandErr" class="field-err" aria-live="polite"></p></div>
             <div class="sg-pin block text-[10px] text-[#8A7480] uppercase tracking-wider font-semibold">PIN Codes<span class="req" aria-hidden="true">*</span> <span id="pinCount" class="normal-case tracking-normal font-normal text-[#6B3A55]"></span>
           <details class="ms mt-1" id="msArea"><summary>Loading areas…</summary></details>
@@ -231,9 +231,9 @@
         </details>
 
           <div class="run-row mt-5">
-            <p class="text-xs text-[#3B2733]">Campaign brand: <strong id="brandUploadLabel" class="text-[#6B3A55]">(enter brand name above)</strong></p>
+            <p class="text-xs text-[#3B2733]">Ranking for: <strong id="brandUploadLabel" class="text-[#6B3A55]">(add your brand name above)</strong></p>
             <div class="run-dock">
-            <button id="runButton" type="button" class="w-full sm:w-auto sm:min-w-[260px] py-3.5 px-8 bg-[#6B3A55] hover:bg-[#552C43] disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl text-sm font-bold flex justify-center items-center gap-2 transition-all shadow-sm"><i class="fa-solid fa-wand-magic-sparkles text-[#C59FB0]"></i><span>Extract &amp; Rank SKUs</span></button>
+            <button id="runButton" type="button" class="w-full sm:w-auto sm:min-w-[260px] py-3.5 px-8 bg-[#6B3A55] hover:bg-[#552C43] disabled:opacity-40 disabled:cursor-not-allowed text-white rounded-xl text-sm font-bold flex justify-center items-center gap-2 transition-all shadow-sm"><i class="fa-solid fa-wand-magic-sparkles text-[#C59FB0]"></i><span>Reveal my best sellers</span></button>
             <p id="runError" class="form-err hidden mt-2" role="alert"></p>
             </div>
           </div>

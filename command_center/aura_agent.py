@@ -1863,6 +1863,22 @@ def stage_uploads(
     return {"ok": True, "staged": total, "files": _staging.names(token), "request_id": request_id}
 
 
+def reset_session(sess: Optional[dict[str, Any]]) -> Union[dict[str, Any], JSONResponse]:
+    """New chat: forget this session's conversation, open forms, active campaign/job, attached images and
+    any action waiting for confirmation. Other sessions, campaigns and running jobs are not touched."""
+    request_id = uuid.uuid4().hex[:12]
+    gate = _session_gate(sess, request_id)
+    if gate is not None:
+        return gate
+    token = str(sess["token"])  # type: ignore[index]
+    with _states_lock:
+        _states.pop(_sess_key(token), None)
+    _staging.clear(token)
+    dropped = _confirms.clear_session(token)
+    log.info("request_id=%s aura new chat (pending confirmations dropped=%d)", request_id, dropped)
+    return {"ok": True, "request_id": request_id}
+
+
 def clear_uploads(sess: Optional[dict[str, Any]]) -> Union[dict[str, Any], JSONResponse]:
     request_id = uuid.uuid4().hex[:12]
     gate = _session_gate(sess, request_id)

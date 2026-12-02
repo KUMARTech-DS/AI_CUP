@@ -470,9 +470,11 @@
     }
 
     let auraBusy = 0; // requests in flight (user + background job events)
+    let chatEpoch = 0; // bumped by "New chat": replies still on their way belong to the old chat and are dropped
     async function sendAuraRequest(payload, userEcho) {
       const input = document.getElementById('chatInput');
       const sendBtn = document.getElementById('chatSend');
+      const epoch = chatEpoch;
       refreshAllContext();
       if (userEcho) appendBubble('user', userEcho);
       auraBusy++;
@@ -496,6 +498,7 @@
         });
         const data = await res.json().catch(() => ({}));
         pending.remove();
+        if (epoch !== chatEpoch) return; // the chat was reset while this request was running
         if (!res.ok || data.ok === false) {
           if (data.request_id) console.info('[aura] failed request_id=', data.request_id);
           appendBubble('assistant', maskedErrorText(data), true);
@@ -512,9 +515,9 @@
         }
       } catch (_) {
         pending.remove();
-        appendBubble('assistant', 'Connection problem. Please check your network and try again.', true);
+        if (epoch === chatEpoch) appendBubble('assistant', 'Connection problem. Please check your network and try again.', true);
       } finally {
-        if (--auraBusy === 0) sendBtn.disabled = false;
+        if (epoch === chatEpoch && --auraBusy === 0) sendBtn.disabled = false;
         // Background job follow-ups must not pull focus out of the page the user is working in
         if (userEcho && document.body.classList.contains('chat-open')) input.focus();
       }
@@ -1119,10 +1122,40 @@
       if ($id('profileDlg').open) return; // Esc belongs to the modal
       chatFab.click(); chatFab.focus();
     });
-    document.querySelectorAll('.chat-suggest button').forEach(b => b.addEventListener('click', () => {
-      document.getElementById('chatInput').value = b.dataset.q;
-      document.getElementById('chatForm').requestSubmit();
-    }));
+    function wireChatSuggestions() {
+      document.querySelectorAll('.chat-suggest button').forEach(b => b.addEventListener('click', () => {
+        document.getElementById('chatInput').value = b.dataset.q;
+        document.getElementById('chatForm').requestSubmit();
+      }));
+    }
+    wireChatSuggestions();
+
+    /* New chat: forget the conversation here and on the server (history, open forms, attached images, pending
+       confirmations), then show the welcome screen again. A running ranking job keeps running. */
+    const chatWelcomeHTML = document.getElementById('chatLog').innerHTML;
+    async function newChat() {
+      const btn = document.getElementById('chatNew');
+      btn.disabled = true;
+      chatEpoch++;
+      auraBusy = 0;
+      try {
+        await fetch('/v1/agent/reset', {
+          method: 'POST',
+          headers: { Accept: 'application/json', ...(window.SuffaiSession ? SuffaiSession.authHeaders() : {}) },
+        });
+      } catch (_) { /* offline: the screen is still cleared; the server forgets it after its idle timeout */ }
+      stagedFiles = [];
+      renderStagedChips();
+      document.getElementById('chatLog').innerHTML = chatWelcomeHTML;
+      wireChatSuggestions();
+      const input = document.getElementById('chatInput');
+      input.value = '';
+      document.getElementById('chatSend').disabled = false;
+      chatFab.classList.remove('has-new');
+      btn.disabled = false;
+      input.focus();
+    }
+    document.getElementById('chatNew').addEventListener('click', newChat);
 
     function appendBubble(role, text, isError) {
       const empty = document.getElementById('chatEmpty');

@@ -230,3 +230,16 @@ test('campaigns: the required Headline starts filled, with the same wording AURA
   assert.match(js, /function renderAll\(\) \{\s*syncAutoHeadline\(\);/, 'the default follows the hero creative');
   assert.match(js, /if \(e\.target\.id === 'fHead'\) headAuto = false;/, 'typing takes over');
 });
+
+test('AURA chat has a New chat button that resets the conversation here and on the server', () => {
+  const html = read('index.html'), js = read('js/index.js');
+  const tools = html.match(/<div class="chat-tools">[\s\S]*?<\/div>/)[0];
+  assert.ok(tools.indexOf('id="chatNew"') > -1 && tools.indexOf('id="chatNew"') < tools.indexOf('id="chatSize"'), 'first tool, before expand');
+  assert.match(tools, /id="chatNew" aria-label="Start a new chat" title="New chat"/);
+  assert.match(js, /fetch\('\/v1\/agent\/reset', \{\s*method: 'POST'/, 'tells the server to forget the conversation');
+  assert.match(js, /chatEpoch\+\+/, 'a reply still on its way is dropped');
+  assert.match(js, /if \(epoch !== chatEpoch\) return;/);
+  assert.match(js, /stagedFiles = \[\];\s*renderStagedChips\(\);\s*document\.getElementById\('chatLog'\)\.innerHTML = chatWelcomeHTML;/, 'attached images cleared, welcome screen restored');
+  assert.match(js, /function wireChatSuggestions\(\)/, 'suggestion buttons are wired again after the reset');
+  assert.match(js, /document\.getElementById\('chatNew'\)\.addEventListener\('click', newChat\);/);
+});

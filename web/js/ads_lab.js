@@ -192,10 +192,10 @@
     function checkRequired() {
       const brand = lockedBrand || ($('filterBrand').value || '').trim();
       const errs = {
-        brand: brand ? '' : 'Brand name is required.',
-        pins: selectedPinCodes().length ? '' : 'Select at least one PIN code.',
+        brand: brand ? '' : 'Tell us your brand name.',
+        pins: selectedPinCodes().length ? '' : 'Pick at least one area.',
         skus: state.assets.length >= MIN_SKUS ? ''
-          : `Upload at least ${MIN_SKUS} SKU images${state.assets.length ? ` (you have ${state.assets.length})` : ''}.`,
+          : state.assets.length ? `Add ${MIN_SKUS - state.assets.length} more photo${MIN_SKUS - state.assets.length === 1 ? '' : 's'} (you have ${state.assets.length} of ${MIN_SKUS}).` : `Add at least ${MIN_SKUS} product photos.`,
       };
       $('brandErr').textContent = errs.brand;
       $('filterBrand').setAttribute('aria-invalid', String(!!errs.brand));
@@ -203,8 +203,8 @@
       $('msArea').classList.toggle('invalid', !!errs.pins);
       $('skuErr').textContent = errs.skus;
       $('dropzone').classList.toggle('invalid', !!errs.skus);
-      const missing = [errs.brand && 'Brand Name', errs.pins && 'PIN Codes', errs.skus && `SKU images (min ${MIN_SKUS})`].filter(Boolean);
-      if (missing.length) showRunError(`Please fill in the required fields: ${missing.join(', ')}.`, 'required');
+      const missing = [errs.brand && 'brand name', errs.pins && 'areas', errs.skus && `${MIN_SKUS}+ photos`].filter(Boolean);
+      if (missing.length) showRunError(`Almost there. Still needed: ${missing.join(', ')}.`, 'required');
       else if ($('runError').dataset.kind === 'required') showRunError('');
       return Object.keys(errs).find(k => errs[k]) || '';
     }
@@ -433,7 +433,7 @@
     function updateBrandUploadLabel() {
       const name = ($('filterBrand').value || '').trim();
       const el = $('brandUploadLabel');
-      if (el) el.textContent = name || '(enter brand name above)';
+      if (el) el.textContent = name || '(add your brand name above)';
     }
 
     function refreshForFilters() {
@@ -994,7 +994,7 @@
         const pins = f.pin_codes || (f.pin_code ? [f.pin_code] : []);
         const pinLabel = !pins.length ? 'No PIN' : (pins.length <= 2 ? pins.map(labelForPin).join(', ') : pins.length + ' PINs');
         return `<tr><td class="px-4 py-3 font-mono ${row.rank === 1 ? 'text-[#6B3A55] font-bold' : 'text-[#8A7480]'}">#${esc(row.rank)}</td><td class="px-4 py-3 text-[#3B2733] font-medium">${esc(row.asset.file.name)}</td><td class="px-4 py-3">${esc(pinLabel)}</td><td class="px-4 py-3">${esc(f.age_group || 'All ages')}</td><td class="px-4 py-3">${esc(displayGender(f.gender))}</td><td class="px-4 py-3">${esc(f.rfm_segment || 'All RFM')}</td><td class="px-4 py-3 whitespace-normal min-w-[220px]">${esc(taste)}</td><td class="px-4 py-3 text-right font-mono ${row.fit.score === null ? 'text-[#8A7480]' : 'text-[#6B3A55] font-bold'}">${row.fit.score === null ? 'N/A' : row.fit.score + '/100'}</td></tr>`;
-      }).join('') : '<tr><td colspan="8" class="px-4 py-8 text-center text-[#8A7480]">Run Extract &amp; Rank to see the ranking.</td></tr>';
+      }).join('') : '<tr><td colspan="8" class="px-4 py-8 text-center text-[#8A7480]">Reveal your best sellers to see the ranking.</td></tr>';
     }
 
     function readAsDataUrl(file) {
@@ -1007,9 +1007,9 @@
       $('thumbs').innerHTML = state.assets.map((x, i) => `<div class="thumb"><div class="ph"><img src="${esc(x.src)}" alt="${esc(x.file.name)}"></div>
         <small title="${esc(x.file.name)}">${esc(x.file.name)}</small>
         <button type="button" class="rm" data-rm="${i}" aria-label="Remove ${esc(x.file.name)}"><i class="fa-solid fa-xmark"></i></button></div>`).join('');
-      $('uploadSummary').textContent = !n ? `No creatives uploaded. Add at least ${MIN_SKUS} SKU images.`
-        : n < MIN_SKUS ? `${n} SKU image${n === 1 ? '' : 's'} selected · add ${MIN_SKUS - n} more (minimum ${MIN_SKUS}).`
-        : `${n} SKU images selected · run Extract & Rank to score them.`;
+      $('uploadSummary').textContent = !n ? `Add ${MIN_SKUS} or more product photos to begin.`
+        : n < MIN_SKUS ? `${n} photo${n === 1 ? '' : 's'} added · ${MIN_SKUS - n} more to unlock the ranking.`
+        : `${n} photos ready · press Reveal my best sellers.`;
       $('runButton').disabled = state.loading;
       $('clearSkus').disabled = state.loading || !n;
       refreshForFilters();

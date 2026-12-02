@@ -1879,6 +1879,18 @@ async def agent_uploads(
     return await run_in_threadpool(aura_agent.stage_uploads, sess, raw)
 
 
+@app.post("/v1/agent/reset")
+def agent_reset(
+    request: Request,
+    authorization: Optional[str] = Header(None),
+    x_session_token: Optional[str] = Header(None, alias="X-Session-Token"),
+):
+    """New chat: clear this session's AURA conversation, forms, attached images and pending confirmations."""
+    token = _token_from_request(request, authorization, x_session_token)
+    sess = auth_acl.get_session(token) if token else None
+    return aura_agent.reset_session(sess)
+
+
 @app.delete("/v1/agent/uploads")
 def agent_uploads_clear(
     request: Request,
@@ -1959,6 +1971,7 @@ def root():
             "POST /v1/chat",
             "POST /v1/agent/chat",
             "POST /v1/agent/uploads",
+            "POST /v1/agent/reset",
             "DELETE /v1/agent/uploads",
             "POST /v1/geo/brief",
             "GET /v1/geo/stores",
