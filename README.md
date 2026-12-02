@@ -19,6 +19,14 @@
 
 > **Note:** These are the live logins for the deployed app (set 2026-11-28). The other 68 customer logins are kept outside the repo.
 
+## Test images
+
+Sample garment photos for testing image upload (PNG; the app accepts JPG/PNG, up to 3 images per upload). Download them from [`docs/test-images/`](docs/test-images/).
+
+| Nike red/white track jacket | Jordan black jacket | Nike green logo T-shirt | Nike white Swoosh T-shirt |
+|---|---|---|---|
+| <img src="docs/test-images/nike-red-white-track-jacket.png" width="180" alt="Nike red and white track jacket"> | <img src="docs/test-images/jordan-black-jacket.png" width="180" alt="Jordan black jacket"> | <img src="docs/test-images/nike-green-logo-tshirt.png" width="180" alt="Nike green logo T-shirt"> | <img src="docs/test-images/nike-white-swoosh-tshirt.png" width="180" alt="Nike white Swoosh T-shirt"> |
+
 
 Multi-tenant B2B fashion demand intelligence on **Google Cloud**.  
 **Streamlit is not part of the runtime** (legacy demos live under `archive/streamlit/`).
